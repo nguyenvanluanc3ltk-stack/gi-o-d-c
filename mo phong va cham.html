@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        .main-container { font-family: 'Segoe UI', sans-serif; max-width: 600px; margin: auto; background: #f8f9fa; padding: 20px; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); border: 1px solid #dee2e6; }
+        .canvas-group { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+        canvas { background: #ffffff; border: 2px solid #3498db; border-radius: 8px; }
+        .controls { margin-top: 20px; background: white; padding: 15px; border-radius: 10px; display: grid; gap: 15px; }
+        .slider-label { display: flex; justify-content: space-between; font-weight: bold; color: #2c3e50; }
+        input[type=range] { width: 100%; cursor: pointer; }
+        .formula-box { background: #e8f4fd; padding: 10px; border-radius: 5px; text-align: center; font-style: italic; color: #2980b9; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+    <div class="main-container">
+        <h3 style="text-align: center; color: #2c3e50;">MÔ PHỎNG TỐC ĐỘ PHẢN ỨNG</h3>
+        <div class="formula-box">Biểu thức: $v = k \cdot C^n$</div>
+        
+        <div class="canvas-group">
+            <canvas id="particleBox" width="500" height="200"></canvas>
+            <canvas id="graphBox" width="500" height="100"></canvas>
+        </div>
+
+        <div class="controls">
+            <div>
+                <div class="slider-label"><span>Nồng độ (Số hạt)</span><span id="concVal">20</span></div>
+                <input type="range" id="concSlider" min="5" max="150" value="20">
+            </div>
+            <div>
+                <div class="slider-label"><span>Áp suất (Giảm thể tích)</span><span id="pressVal">100%</span></div>
+                <input type="range" id="pressSlider" min="150" max="500" value="500">
+            </div>
+        </div>
+        <p id="infoText" style="font-weight: bold; text-align: center; color: #e74c3c;"></p>
+    </div>
+
+<script>
+    const pCanvas = document.getElementById('particleBox');
+    const pCtx = pCanvas.getContext('2d');
+    const gCanvas = document.getElementById('graphBox');
+    const gCtx = gCanvas.getContext('2d');
+    
+    const concSlider = document.getElementById('concSlider');
+    const pressSlider = document.getElementById('pressSlider');
+    const infoText = document.getElementById('infoText');
+
+    let particles = [];
+    let rateHistory = new Array(100).fill(0);
+
+    class Particle {
+        constructor(limitX) {
+            this.x = Math.random() * limitX;
+            this.y = Math.random() * 200;
+            this.vx = (Math.random() - 0.5) * 5;
+            this.vy = (Math.random() - 0.5) * 5;
+        }
+        update(limitX) {
+            this.x += this.vx; this.y += this.vy;
+            if (this.x < 0 || this.x > limitX) this.vx *= -1;
+            if (this.y < 0 || this.y > 200) this.vy *= -1;
+        }
+        draw() {
+            pCtx.beginPath(); pCtx.arc(this.x, this.y, 4, 0, Math.PI*2);
+            pCtx.fillStyle = "#e74c3c"; pCtx.fill(); pCtx.closePath();
+        }
+    }
+
+    function drawGraph(currentRate) {
+        gCtx.clearRect(0,0,500,100);
+        rateHistory.push(currentRate);
+        rateHistory.shift();
+
+        gCtx.beginPath();
+        gCtx.strokeStyle = "#27ae60";
+        gCtx.lineWidth = 3;
+        for(let i=0; i<rateHistory.length; i++) {
+            let x = i * 5;
+            let y = 100 - (rateHistory[i] * 15); // Scale graph
+            if(i===0) gCtx.moveTo(x, y);
+            else gCtx.lineTo(x, y);
+        }
+        gCtx.stroke();
+        
+        gCtx.fillStyle = "#2c3e50";
+        gCtx.fillText("BIỂU ĐỒ TỐC ĐỘ (v)", 10, 20);
+    }
+
+    function animate() {
+        let width = parseInt(pressSlider.value);
+        let count = parseInt(concSlider.value);
+        
+        document.getElementById('concVal').innerText = count;
+        document.getElementById('pressVal').innerText = Math.round((500/width)*100) + "%";
+
+        pCtx.clearRect(0,0,500,200);
+        pCtx.fillStyle = "#ecf0f1";
+        pCtx.fillRect(width, 0, 500-width, 200);
+
+        if (particles.length !== count) {
+            particles = Array.from({length: count}, () => new Particle(width));
+        }
+
+        particles.forEach(p => { p.update(width); p.draw(); });
+
+        // Tính toán tốc độ v dựa trên mật độ hạt (Nồng độ/Áp suất)
+        // v tỉ lệ thuận với nồng độ và tỉ lệ nghịch với thể tích
+        let density = count / width;
+        let v = density * 10; 
+        
+        infoText.innerText = v > 2.5 ? "Tốc độ phản ứng: NHANH" : "Tốc độ phản ứng: CHẬM";
+        
+        drawGraph(v);
+        requestAnimationFrame(animate);
+    }
+    animate();
+</script>
+</body>
+</html>
